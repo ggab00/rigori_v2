@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gioco dei Rigori</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  text-align: center;
+  background: linear-gradient(#3c9ee7, #1a5a2a);
+  color: white;
+  margin: 0;
+  padding: 0;
+}
+
+#ricomincia-btn {
+  position: absolute;
+  top: 1vh;
+  right: 1vw;
+  padding: 1vh 2vw;
+  border: none;
+  border-radius: 8px;
+  background: white;
+  color: black;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 1.2em;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+
+/* Campo verde */
+#campo {
+  position: relative;
+  margin: 5vh auto;
+  width: 90vw;
+  max-width: 700px;
+  aspect-ratio: 16/9;
+  background: linear-gradient(to bottom, #1e7d1e, #2da62d);
+  border: 0.5vh solid white;
+  border-radius: 1vh;
+  overflow: hidden;
+}
+
+/* Porta spostata in alto */
+#porta3d {
+  position: absolute;
+  top: 0; /* cambiato da bottom: 0 a top: 0 */
+  left: 20%;
+  width: 60%;
+  height: 45%;
+  z-index: 1;
+  perspective: 800px;
+}
+
+#porta3d .pali .palo,
+#porta3d .pali .traversa {
+  position: absolute;
+  background: white;
+}
+
+#porta3d .pali .palo {
+  width: 4%;
+  height: 100%;
+  top: 0; /* cambiato da bottom: 0 a top: 0 */
+}
+
+#porta3d .pali .palo.sinistra { left: 0; }
+#porta3d .pali .palo.destra { right: 0; }
+
+#porta3d .pali .traversa {
+  bottom: 0; /* cambiato da top: 0 a bottom: 0 per essere alla base della porta */
+  left: 0;
+  width: 100%;
+  height: 5%;
+}
+
+/* Rete piatta */
+#porta3d .rete {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image:
+    linear-gradient(white 2px, transparent 2px),
+    linear-gradient(90deg, white 2px, transparent 2px);
+  background-size: 20px 20px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Portiere spostato davanti alla porta in alto */
+.portiere {
+  position: absolute;
+  top: 15%; /* cambiato da bottom: 40% a top: 15% */
+  left: 46%;
+  width: 8%;
+  height: 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: all 0.6s ease;
+  z-index: 2; /* sopra la porta */
+}
+
+.portiere .head {
+  width: 50%;
+  height: 30%;
+  background: blue;
+  border-radius: 50%;
+}
+
+.portiere .arms {
+  position: relative;
+  width: 140%;
+  height: 10%;
+  background: transparent;
+}
+.portiere .arms::before,
+.portiere .arms::after {
+  content: '';
+  position: absolute;
+  width: 30%;
+  height: 100%;
+  background: blue;
+}
+.portiere .arms::before { left: -30%; }
+.portiere .arms::after { right: -30%; }
+
+.portiere .body {
+  width: 25%;
+  height: 40%;
+  background: blue;
+}
+
+/* Giocatore rimane in basso */
+.giocatore {
+  position: absolute;
+  bottom: 10%;
+  left: 45%;
+  width: 8%;
+  height: 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.giocatore .head {
+  width: 50%;
+  height: 30%;
+  background: yellow;
+  border-radius: 50%;
+}
+
+.giocatore .body {
+  width: 25%;
+  height: 40%;
+  background: yellow;
+}
+
+.giocatore .legs {
+  display: flex;
+  justify-content: space-between;
+  width: 50%;
+  height: 30%;
+}
+
+.giocatore .legs div {
+  width: 30%;
+  height: 100%;
+  background: yellow;
+}
+
+/* Pallone */
+.pallone {
+  position: absolute;
+  bottom: 15%;
+  left: 48%;
+  width: 5%;
+  aspect-ratio: 1/1;
+  border-radius: 50%;
+  background: white;
+  transition: all 0.8s ease;
+  box-shadow: 0 0 6px rgba(0,0,0,0.5);
+  z-index: 3; /* sopra portiere e porta */
+}
+
+button {
+  margin: 1vh 1vw;
+  padding: 1vh 2vw;
+  border: none;
+  border-radius: 6px;
+  background: white;
+  color: black;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 1em;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+
+.tabellone {
+  display: flex;
+  justify-content: center;
+  margin: 2vh auto;
+  flex-wrap: wrap;
+  gap: 0.5vw;
+}
+
+.tiro {
+  width: 3vw;
+  aspect-ratio: 1/1;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: gray;
+}
+
+.gol { background: limegreen; }
+.errore { background: red; }
+
+@media (max-width: 480px) {
+  #campo { width: 95vw; }
+  .tiro { width: 6vw; }
+}
+
+/* Box inserimento nomi */
+.setup-box {
+  margin: 2vh auto;
+  background: rgba(0,0,0,0.3);
+  padding: 2vh;
+  border-radius: 10px;
+  max-width: 500px;
+}
+.setup-box input, .setup-box select {
+  padding: 0.5em;
+  margin: 0.5em;
+  border-radius: 6px;
+  border: none;
+  font-size: 1em;
+}
+</style>
+</head>
+<body>
+<button id="ricomincia-btn" onclick="resetGame()">Ricomincia</button>
+<h1>⚽ Gioco dei Rigori ⚽</h1>
+
+<!-- Selezione modalità -->
+<div id="modalita-box" class="setup-box">
+  <p>Scegli la modalità di gioco:</p>
+  <select id="modalita">
+    <option value="singola">Partita Singola</option>
+    <option value="campionato">Campionato</option>
+  </select>
+  <button onclick="selezionaModalita()">Avanti</button>
+</div>
+
+<!-- Scelta Andata/Andata-Ritorno -->
+<div id="andata-box" class="setup-box" style="display:none;">
+  <p>Scegli tipo di campionato:</p>
+  <select id="tipo-campionato">
+    <option value="andata">Solo Andata</option>
+    <option value="andata-ritorno">Andata e Ritorno</option>
+  </select>
+  <button onclick="vaiSetupSquadre()">Avanti</button>
+</div>
+
+<!-- Setup squadre per il campionato -->
+<div id="setup-campionato" class="setup-box" style="display:none;">
+  <p>Inserisci numero di squadre (2-8):</p>
+  <input type="number" id="numSquadre" min="2" max="8" value="2">
+  <button onclick="creaCampionato()">Avanti</button>
+  <div id="nomi-squadre"></div>
+</div>
+
+<!-- Setup nomi giocatori / squadre singola partita -->
+<div id="setup" class="setup-box" style="display:none;">
+  <p>Inserisci i nomi dei giocatori:</p>
+  <input type="text" id="nome1" placeholder="Giocatore 1 / Squadra 1">
+  <input type="text" id="nome2" placeholder="Giocatore 2 / Squadra 2">
+  <button onclick="iniziaPartita()">Inizia Partita</button>
+</div>
+
+<p id="turno" style="display:none;">Turno Giocatore 1 (Tira)</p>
+<div id="campo" style="display:none;">
+  <!-- Porta 3D spostata in alto -->
+  <div id="porta3d">
+    <div class="pali">
+      <div class="palo sinistra"></div>
+      <div class="palo destra"></div>
+      <div class="traversa"></div>
+    </div>
+    <!-- Rete piatta -->
+    <div class="rete"></div>
+  </div>
+
+  <!-- Portiere davanti alla porta -->
+  <div class="portiere" id="portiere">
+    <div class="head"></div>
+    <div class="arms"></div>
+    <div class="body"></div>
+  </div>
+
+  <!-- Giocatore e pallone in basso -->
+  <div class="giocatore" id="giocatore">
+    <div class="head"></div>
+    <div class="arms"></div>
+    <div class="body"></div>
+  </div>
+  <div class="pallone" id="pallone"></div>
+</div>
+
+<div id="azioni" style="display:none;">
+  <p>Scegli dove tirare/parare:</p>
+  <button onclick="scegli('alto-sx')">Alto SX</button>
+  <button onclick="scegli('alto-ctr')">Alto CTR</button>
+  <button onclick="scegli('alto-dx')">Alto DX</button><br>
+  <button onclick="scegli('basso-sx')">Basso SX</button>
+  <button onclick="scegli('basso-ctr')">Basso CTR</button>
+  <button onclick="scegli('basso-dx')">Basso DX</button>
+</div>
+
+<h2 id="punteggio" style="display:none;">Punteggio: 0 - 0</h2>
+
+<div id="scoreboard" style="display:none;">
+  <h3>Tabellone</h3>
+  <p id="label1">Giocatore 1</p>
+  <div id="tab1" class="tabellone"></div>
+  <p id="label2">Giocatore 2</p>
+  <div id="tab2" class="tabellone"></div>
+</div>
+
+<div id="classifica">
+  <h3>Classifica Campionato</h3>
+  <ul id="lista-classifica"></ul>
+</div>
+
+<script>
+let turno = 1, round = 1, scelte = {}, gol1 = 0, gol2 = 0, maxRigori = 5, spareggio = false;
+let modalita = "singola", tipoCampionato = "andata";
+let squadre = [], partitaCorrente = 0, calendario = [], classifica = [];
+let nome1 = "Giocatore 1", nome2 = "Giocatore 2";
+let spareggioRound = 1, esitoCoppia = [];
+
+const pallone = document.getElementById("pallone");
+const portiere = document.getElementById("portiere");
+const turnoTxt = document.getElementById("turno");
+const punteggioTxt = document.getElementById("punteggio");
+const tab1 = document.getElementById("tab1");
+const tab2 = document.getElementById("tab2");
+const label1 = document.getElementById("label1");
+const label2 = document.getElementById("label2");
+const listaClassifica = document.getElementById("lista-classifica");
+
+// ---------- MODALITA ----------
+function selezionaModalita(){
+  modalita = document.getElementById("modalita").value;
+  document.getElementById("modalita-box").style.display = "none";
+  if(modalita === "singola"){
+    document.getElementById("setup").style.display = "block";
+  } else {
+    document.getElementById("andata-box").style.display = "block";
+  }
+}
+
+function vaiSetupSquadre(){
+  tipoCampionato = document.getElementById("tipo-campionato").value;
+  document.getElementById("andata-box").style.display = "none";
+  document.getElementById("setup-campionato").style.display = "block";
+}
+
+function creaCampionato(){
+  const n = parseInt(document.getElementById("numSquadre").value);
+  if(n < 2 || n > 8){ alert("Inserisci un numero tra 2 e 8"); return; }
+  const nomiDiv = document.getElementById("nomi-squadre");
+  nomiDiv.innerHTML = "";
+  squadre = [];
+  for(let i=0;i<n;i++){
+    const input = document.createElement("input");
+    input.placeholder = `Squadra ${i+1}`;
+    input.id = `squadra${i}`;
+    nomiDiv.appendChild(input);
+    squadre.push("");
+  }
+  const btn = document.createElement("button");
+  btn.textContent = "Inizia Campionato";
+  btn.onclick = confermaSquadre;
+  nomiDiv.appendChild(btn);
+}
+
+function confermaSquadre(){
+  const n = squadre.length;
+  for(let i=0;i<n;i++){
+    const val = document.getElementById(`squadra${i}`).value.trim();
+    if(!val){ alert(`Inserisci il nome della squadra ${i+1}`); return; }
+    squadre[i] = val;
+  }
+  // genera calendario
+  calendario = [];
+  classifica = squadre.map(s => ({nome: s, punti: 0}));
+  for(let i=0;i<squadre.length;i++){
+    for(let j=i+1;j<squadre.length;j++){
+      calendario.push([squadre[i], squadre[j]]);
+    }
+  }
+  if(tipoCampionato === "andata-ritorno"){
+    const ritorno = calendario.map(c => [c[1], c[0]]);
+    calendario = calendario.concat(ritorno);
+  }
+  partitaCorrente = 0;
+  preparaPartitaCampionato();
+}
+
+// ---------- PARTITA ----------
+function iniziaPartita(){
+  const n1 = document.getElementById("nome1").value.trim();
+  const n2 = document.getElementById("nome2").value.trim();
+  if(n1) nome1 = n1;
+  if(n2) nome2 = n2;
+
+  document.getElementById("setup").style.display = "none";
+  document.getElementById("campo").style.display = "block";
+  document.getElementById("azioni").style.display = "block";
+  document.getElementById("punteggio").style.display = "block";
+  document.getElementById("scoreboard").style.display = "block";
+
+  turnoTxt.style.display = "block";
+  turnoTxt.textContent = `Turno ${nome1} (Tira)`;
+  punteggioTxt.textContent = `Punteggio: 0 - 0`;
+  label1.textContent = nome1;
+  label2.textContent = nome2;
+
+  round = 1; gol1 = 0; gol2 = 0; spareggio = false;
+  spareggioRound = 1; esitoCoppia = [];
+  initTabellone();
+}
+
+function preparaPartitaCampionato(){
+  nome1 = calendario[partitaCorrente][0];
+  nome2 = calendario[partitaCorrente][1];
+  document.getElementById("setup-campionato").style.display = "none";
+  document.getElementById("campo").style.display = "block";
+  document.getElementById("azioni").style.display = "block";
+  document.getElementById("punteggio").style.display = "block";
+  document.getElementById("scoreboard").style.display = "block";
+  document.getElementById("classifica").style.display = "block";
+
+  turnoTxt.style.display = "block";
+  turnoTxt.textContent = `Turno ${nome1} (Tira)`;
+  punteggioTxt.textContent = `Punteggio: 0 - 0`;
+  label1.textContent = nome1;
+  label2.textContent = nome2;
+
+  round = 1; gol1 = 0; gol2 = 0; spareggio = false;
+  spareggioRound = 1; esitoCoppia = [];
+  initTabellone();
+  aggiornaClassifica();
+}
+
+// ---------- GIOCO ----------
+function scegli(posizione){
+  if(turno === 1){
+    scelte.tiro = posizione;
+    turno = 2;
+    turnoTxt.textContent = round % 2 === 1 ? `Turno ${nome2} (Para)` : `Turno ${nome1} (Para)`;
+  } else {
+    scelte.parata = posizione;
+    controllaEsito();
+  }
+}
+
+function muoviAnimazioni(tiro, parata){
+  // Coordinate aggiornate per la porta in alto - CORRETTE per i movimenti
+  const posizioni = {
+    "alto-sx": {ball:{x:30, y:75}, gk:{x:25,y:5}}, // alto = verso la traversa (top basso)
+    "alto-ctr": {ball:{x:48, y:75}, gk:{x:46,y:5}},
+    "alto-dx": {ball:{x:65, y:75}, gk:{x:65,y:5}},
+    "basso-sx": {ball:{x:30, y:55}, gk:{x:25,y:25}}, // basso = verso il fondo della porta (top alto)
+    "basso-ctr": {ball:{x:48, y:55}, gk:{x:46,y:25}},
+    "basso-dx": {ball:{x:65, y:55}, gk:{x:65,y:25}}
+  };
+
+  // Muovi portiere con tuffo più accentuato
+  portiere.style.left = posizioni[parata].gk.x + "%";
+  portiere.style.top = posizioni[parata].gk.y + "%";
+  
+  // Rotazione più accentuata per il tuffo
+  let rotazione = 0;
+  if(parata.includes("sx")) {
+    rotazione = parata.includes("alto") ? "-45deg" : "-25deg";
+  } else if(parata.includes("dx")) {
+    rotazione = parata.includes("alto") ? "45deg" : "25deg";
+  } else {
+    // Centro - rotazione in base ad alto/basso
+    rotazione = parata.includes("alto") ? "15deg" : "-15deg";
+  }
+  portiere.style.transform = `rotate(${rotazione})`;
+
+  // Muovi palla
+  pallone.style.left = posizioni[tiro].ball.x + "%";
+
+  // Se gol, palla più dentro la porta (verso l'alto)
+  if(scelte.tiro !== scelte.parata){
+    let y = posizioni[tiro].ball.y + 15; // va più in alto nella porta
+    pallone.style.bottom = y + "%";
+  } else {
+    // se parata normale
+    pallone.style.bottom = posizioni[tiro].ball.y + "%";
+  }
+}
+
+function controllaEsito(){
+  let gol = scelte.tiro !== scelte.parata;
+
+  if(modalita === "singola"){
+    // Aggiornamento punteggio
+    if(round % 2 === 1){ 
+      if(gol) gol1++; 
+      aggiornaTabellone(tab1, spareggio ? maxRigori + Math.floor((spareggioRound-1)/2) : Math.floor(round/2), gol);
+    } else { 
+      if(gol) gol2++; 
+      aggiornaTabellone(tab2, spareggio ? maxRigori + Math.floor((spareggioRound-1)/2) : Math.floor((round-1)/2), gol);
+    }
+
+    muoviAnimazioni(scelte.tiro, scelte.parata);
+    punteggioTxt.textContent = `Punteggio: ${gol1} - ${gol2}`;
+
+    setTimeout(()=>{
+      if(spareggio){
+        // Gestione spareggio
+        esitoCoppia.push(gol);
+        
+        if(esitoCoppia.length === 2){
+          // Entrambi hanno tirato in questa coppia
+          if((esitoCoppia[0] && !esitoCoppia[1]) || (!esitoCoppia[0] && esitoCoppia[1])){
+            // Uno ha segnato, l'altro no - abbiamo un vincitore
+            finePartitaSingola();
+            return;
+          }
+          // Entrambi hanno segnato o entrambi hanno sbagliato - continua lo spareggio
+          spareggioRound++;
+          esitoCoppia = [];
+          // Aggiungi nuovi cerchi per il prossimo round di spareggio
+          let c1 = document.createElement("div");
+          c1.classList.add("tiro");
+          tab1.appendChild(c1);
+          let c2 = document.createElement("div");
+          c2.classList.add("tiro");
+          tab2.appendChild(c2);
+          
+          round++;
+          turno = 1;
+          turnoTxt.textContent = round % 2 === 1 ? `Spareggio - ${nome1} (Tira)` : `Spareggio - ${nome2} (Tira)`;
+          resetPosizioni();
+        } else {
+          // Solo il primo giocatore della coppia ha tirato, passa al secondo
+          round++;
+          turno = 1;
+          turnoTxt.textContent = round % 2 === 1 ? `Spareggio - ${nome1} (Tira)` : `Spareggio - ${nome2} (Tira)`;
+          resetPosizioni();
+        }
+        
+      } else {
+        // Fase normale dei primi 5 rigori
+        round++;
+        
+        if(round > maxRigori*2){
+          if(gol1 !== gol2){
+            finePartitaSingola();
+            return;
+          } else {
+            // Parità dopo 5 rigori - inizia spareggio
+            spareggio = true;
+            spareggioRound = 1;
+            esitoCoppia = [];
+            turnoTxt.textContent = `Spareggio! ${nome1} (Tira)`;
+            
+            // Aggiungi i primi cerchi per lo spareggio
+            let c1 = document.createElement("div");
+            c1.classList.add("tiro");
+            tab1.appendChild(c1);
+            let c2 = document.createElement("div");
+            c2.classList.add("tiro");
+            tab2.appendChild(c2);
+          }
+        }
+
+        turno = 1;
+        if(!spareggio){
+          turnoTxt.textContent = round % 2 === 1 ? `Turno ${nome1} (Tira)` : `Turno ${nome2} (Tira)`;
+        }
+        resetPosizioni();
+      }
+    }, 1200);
+
+  } else { 
+    // CAMPIONATO (rimane invariato)
+    if(round % 2 === 1){ if(gol) gol1++; aggiornaTabellone(tab1, Math.floor(round/2), gol);}
+    else { if(gol) gol2++; aggiornaTabellone(tab2, Math.floor((round-1)/2), gol);}
+
+    muoviAnimazioni(scelte.tiro, scelte.parata);
+    punteggioTxt.textContent = `Punteggio: ${gol1} - ${gol2}`;
+
+    setTimeout(()=>{
+      round++;
+      if(round > maxRigori*2){
+        // Aggiorna classifica
+        let punti1=0, punti2=0;
+        if(gol1>gol2) punti1=3; else if(gol2>gol1) punti2=3; else { punti1=1; punti2=1; }
+        classifica.forEach(s => {
+          if(s.nome === nome1) s.punti += punti1;
+          if(s.nome === nome2) s.punti += punti2;
+        });
+        aggiornaClassifica();
+
+        partitaCorrente++;
+        if(partitaCorrente < calendario.length){
+          preparaPartitaCampionato();
+        } else {
+          // Gestione eventuali pareggi finali
+          const maxPunti = Math.max(...classifica.map(s => s.punti));
+          const pari = classifica.filter(s => s.punti === maxPunti);
+          if(pari.length > 1){
+            alert("Ci sono squadre a pari punti! Si giocheranno ulteriori partite tra di loro.");
+            calendario = [];
+            for(let i=0;i<pari.length;i++){
+              for(let j=i+1;j<pari.length;j++){
+                calendario.push([pari[i].nome, pari[j].nome]);
+              }
+            }
+            partitaCorrente = 0;
+            classifica.forEach(s => s.punti = 0);
+            preparaPartitaCampionato();
+          } else {
+            alert(`Il vincitore del campionato è ${classifica[0].nome}!`);
+          }
+        }
+      } else {
+        turno = 1;
+        turnoTxt.textContent = round % 2 === 1 ? `Turno ${nome1} (Tira)` : `Turno ${nome2} (Tira)`;
+        resetPosizioni();
+      }
+    }, 1200);
+  }
+}
+
+// ---------- FUNZIONI AUSILIARIE ----------
+function aggiornaTabellone(tab, index, gol){
+  let cerchi = tab.getElementsByClassName("tiro");
+  if(cerchi[index]){
+    cerchi[index].classList.remove("gol","errore");
+    cerchi[index].classList.add(gol ? "gol" : "errore");
+  }
+}
+
+function resetPosizioni(){
+  pallone.style.left = "48%";
+  pallone.style.bottom = "15%";
+  portiere.style.left = "46%";
+  portiere.style.top = "15%"; // cambiato da bottom a top
+  portiere.style.transform = "rotate(0)";
+}
+
+function finePartitaSingola(){
+  if(gol1 > gol2) alert(`${nome1} ha vinto!`);
+  else if(gol2 > gol1) alert(`${nome2} ha vinto!`);
+}
+
+function initTabellone(){
+  tab1.innerHTML = "";
+  tab2.innerHTML = "";
+  for(let i=0;i<maxRigori;i++){
+    let c1 = document.createElement("div"); c1.classList.add("tiro"); tab1.appendChild(c1);
+    let c2 = document.createElement("div"); c2.classList.add("tiro"); tab2.appendChild(c2);
+  }
+}
+
+function aggiornaClassifica(){
+  listaClassifica.innerHTML = "";
+  classifica.sort((a,b)=>b.punti - a.punti);
+  classifica.forEach(s => {
+    const li = document.createElement("li");
+    li.textContent = `${s.nome}: ${s.punti} punti`;
+    listaClassifica.appendChild(li);
+  });
+}
+
+function resetGame(){
+  turno = 1; round = 1; scelte = {}; gol1 = 0; gol2 = 0; spareggio = false;
+  spareggioRound = 1; esitoCoppia = [];
+  nome1 = "Giocatore 1"; nome2 = "Giocatore 2";
+  squadre = []; calendario = []; classifica = []; partitaCorrente = 0;
+
+  resetPosizioni();
+  initTabellone();
+  document.getElementById("modalita-box").style.display = "block";
+  document.getElementById("setup").style.display = "none";
+  document.getElementById("setup-campionato").style.display = "none";
+  document.getElementById("andata-box").style.display = "none";
+  document.getElementById("campo").style.display = "none";
+  document.getElementById("azioni").style.display = "none";
+  document.getElementById("punteggio").style.display = "none";
+  document.getElementById("scoreboard").style.display = "none";
+  document.getElementById("classifica").style.display = "none";
+}
+</script>
+</body>
+</html>
